@@ -7,7 +7,7 @@ class DocumentChunk:
     chunk_id: str
     doc_name: str
     content: str
-    metadata: dict = None
+    page: int
 
 def load_and_chunk_pdf(file_path: str, chunk_size: int = 500, chunk_overlap: int = 50):
     """"Loads a PDF file and splits it into structured chunks while preserving headings."""
@@ -23,6 +23,7 @@ def load_and_chunk_pdf(file_path: str, chunk_size: int = 500, chunk_overlap: int
     for page_num in range(len(doc)):
         page = doc[page_num]
         blocks = page.get_text("dict")["blocks"]
+        chunk_num = 0
         for b in (blocks):
             if b.get("type") == 0:
                 for l in b.get("lines", []):
@@ -30,14 +31,13 @@ def load_and_chunk_pdf(file_path: str, chunk_size: int = 500, chunk_overlap: int
                         text = s.get("text", "").strip()
                         structured_chunks.append(
                             DocumentChunk(
-                                chunk_id=f"{doc_name}_page_{page_num + 1}",
+                                chunk_id=f"{doc_name}_page_{page_num + 1}_chunk_{chunk_num}",
                                 doc_name=doc_name,
                                 content=text,
-                                metadata={"page_number": page_num + 1}
+                                page=page_num + 1
                             )
                         )
-                        if text:
-                            print(f"Page {page_num + 1}: {text}")
+                        chunk_num += 1
     return structured_chunks
 
 
