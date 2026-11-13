@@ -1,0 +1,46 @@
+from langgraph.graph import END, START, StateGraph
+from langgraph.checkpoint.memory import MemorySaver
+from src.graph.state import AgentState
+from src.graph.nodes import (
+    contextualize_query_node,
+    retrieve_and_generate_node,
+    verify_citations_node,
+    reformulate_query_node,
+    format_final_response_node,
+    route_after_verification,
+)
+
+def build_workflow():
+    graph = StateGraph(AgentState)
+    memory = MemorySaver()
+
+    nodes = {
+        "contextualize": contextualize_query_node,
+        "retrieve_generate": retrieve_and_generate_node,
+        "verify": verify_citations_node,
+        "reformulate_query": reformulate_query_node,
+        "format_final_response": format_final_response_node
+    }
+
+    for name, func in nodes.items():
+        graph.add_node(name, func)
+
+
+    edges = [
+        (START, "contextualize"),
+        ("contextualize", "retrieve_generate"),
+        ("retrieve_generate", "verify"),
+        ("reformulate_query", "retrieve_generate"),
+        ("format_final_response", END),
+    ]
+
+    for start_node, end_node in edges:
+        graph.add_edge(start_node, end_node)
+
+    graph.add_conditional_edges("verify", route_after_verification)
+
+    return graph.compile(
+        checkpointer=memory
+    )
+
+app = build_workflow()

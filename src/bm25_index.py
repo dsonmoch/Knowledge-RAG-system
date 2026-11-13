@@ -60,7 +60,7 @@ class BM25SearchIndex:
             self.chunk_lookup = {chunk.chunk_id: chunk for chunk in self.corpus_chunks}
             self.bm25 = data["model"]
     
-    def search(self, query: str, top_k: int = 5) -> List[DocumentChunk]:
+    def search(self, query: str, top_k: int = 60) -> List[DocumentChunk]:
         """Performs sparse keyword matching with BM25."""
         if not self.bm25 or not self.corpus_chunks:
             return []

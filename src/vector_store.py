@@ -57,9 +57,9 @@ class VectorStore:
             metadatas=metadatas,
         )
 
-    def query(self, query_text: str, top_k: int = 5):
+    def query(self, query_text: str, top_k: int = 60):
         """Queries the vector store for relevant chunks."""
-        if not query_text.strip():
+        if not query_text:
             return []
 
         query_embedding = self.embed_model.embed_query(query_text)

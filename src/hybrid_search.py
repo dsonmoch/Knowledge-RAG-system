@@ -48,9 +48,9 @@ class HybridRetriever:
     def retrieve(
             self,
             query: str,
-            dense_top_k: int = 10,
-            sparse_top_k: int = 10,
-            final_top_k: int = 3
+            dense_top_k: int = 60,
+            sparse_top_k: int = 60,
+            final_top_k: int = 50
     ) -> List[Dict]:
         """Hybrid search pipeline Dense + Sparse -> RRF fusion -> Cross Encoder Rerank"""
 
