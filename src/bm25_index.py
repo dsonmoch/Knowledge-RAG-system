@@ -16,15 +16,19 @@ class _IndexUnpickler(pickle.Unpickler):
 
 
 class BM25SearchIndex:
-    def __init__(self, index_path: str = "data/bm25_index.pkl"):
+    def __init__(self, index_path: str = "data/bm25_index.pkl", auto_load: bool = False):
         self.corpus_chunks: List[DocumentChunk] = []
         self.index_path = index_path
         self.bm25: BM25Okapi | None = None
         self.chunk_lookup: Dict[str, DocumentChunk] = {}
 
+        if auto_load and os.path.exists(self.index_path):
+            self.load()
+
+
     @staticmethod
     def _tokenize(text: str) -> List[str]:
-        """Simple lowercase word + panctuation tokenizer preserving hypens in SKU"""
+        """Simple lowercase word + panctuation tokenizer preserving hypens"""
         return re.findall(r'[a-zA-Z0-9_\-]+', text.lower())
 
     def build_and_save(self, chunks: List[DocumentChunk]):
@@ -35,8 +39,16 @@ class BM25SearchIndex:
             self.chunk_lookup = {}
             self.bm25 = None
             return
+        existing_ids = []
+        for chunk in search_index.corpus_chunks:
+            existing_ids.append(chunk.chunk_id)
 
-        self.corpus_chunks = chunks
+        new_chunks = [c for c in chunks if c.chunk_id not in existing_ids]
+        if not new_chunks:
+            print("All chunks are already stored in Bm25. Skipping Embedding")
+            return
+
+        self.corpus_chunks = new_chunks
         self.chunk_lookup = {c.chunk_id: c for c in self.corpus_chunks}
 
         tokenize_corpus = [self._tokenize(c.content) for c in chunks]
@@ -93,14 +105,18 @@ class BM25SearchIndex:
 
 if __name__ == "__main__":
     project_root = Path(__file__).resolve().parent.parent
-    pdf_path = project_root / "data" / "raw_file" / "October Magazine 2026.pdf"
-    chunks = load_and_chunk_pdf(str(pdf_path))
+    # pdf_path = project_root / "data" / "raw_file" / "October Magazine 2026.pdf"
+    chunks = load_and_chunk_pdf()
 
     index_path = project_root / "data" / "bm25_index.pkl"
     search_index = BM25SearchIndex(index_path=str(index_path))
+    search_index.load()
     search_index.build_and_save(chunks)
-
-    query = "sengol"
-    print(f"Search results for {query!r}:")
-    print(search_index.search(query, top_k=5))
+    
+    
+    # print(existing_ids)
+    # query = "What is sengol"
+    
+    # print(f"Search results for {query!r}:")
+    # print(search_index.search(query, top_k=5))
 

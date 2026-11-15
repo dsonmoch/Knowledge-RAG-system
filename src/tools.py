@@ -13,14 +13,15 @@ class KnowledgeRAGService:
     @classmethod
     def get_instance(cls):
         if cls._instance is None:
-            pdf_path = os.path.join("data","raw_file","October Magazine 2026.pdf")
-            chunks = load_and_chunk_pdf(pdf_path)
-
             dense_store = DenseVectorStore()
-            dense_store.add_chunks(chunks)
-
             sparse_index = BM25SearchIndex()
-            sparse_index.build_and_save(chunks)
+            if dense_store.collection.count() == 0 or not os.path.exists(sparse_index.index_path):
+                pdf_path = os.path.join("data","raw_file","October Magazine 2026.pdf")
+                chunks = load_and_chunk_pdf(pdf_path)
+                dense_store.add_chunks(chunks)
+                sparse_index.build_and_save(chunks)
+            else:
+                sparse_index.load()
 
             retriever = HybridRetriever(dense_store, sparse_index)
             generator = GroundedGenerator(retriever)
@@ -29,6 +30,7 @@ class KnowledgeRAGService:
         return cls._instance
 
     @tool
+    @staticmethod
     def lookup_historical_data(query: str) -> str:
         """Queries exact historical details of Modern India
         Always returns verified citations with exact quotes """

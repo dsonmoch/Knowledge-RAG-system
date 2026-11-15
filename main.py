@@ -6,17 +6,13 @@ from langchain_core.messages import HumanMessage, SystemMessage
 load_dotenv()
 
 api_key = os.getenv("GEMINI_API_KEY")
-
+if not api_key:
+    raise ValueError("Api key not found in .env")
 os.environ["GOOGLE_API_KEY"] = api_key
 
 from src.graph.workflow import app
 
 if __name__ == "__main__":
-
-    llm = ChatGoogleGenerativeAI(
-        model= "gemini-3.5-flash-lite",
-        google_api_key=api_key,
-    )
     thread_config = {"configurable": {"thread_id": "knowledge_session"}}
 
     while True:

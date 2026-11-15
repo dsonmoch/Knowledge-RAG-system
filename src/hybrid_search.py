@@ -48,13 +48,14 @@ class HybridRetriever:
     def retrieve(
             self,
             query: str,
+            where: dict = None,
             dense_top_k: int = 60,
             sparse_top_k: int = 60,
-            final_top_k: int = 50
+            final_top_k: int = 5
     ) -> List[Dict]:
         """Hybrid search pipeline Dense + Sparse -> RRF fusion -> Cross Encoder Rerank"""
 
-        dense_results = self.dense_store.query(query, top_k=dense_top_k)
+        dense_results = self.dense_store.query(query, doc_name=where, top_k=dense_top_k)
         if dense_results:
             dense_hits = [
                 {

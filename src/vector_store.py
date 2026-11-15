@@ -2,7 +2,7 @@ import os
 import sys
 from pathlib import Path
 from typing import List
-
+import time
 import chromadb
 from chromadb.api.models.Collection import Collection
 from dotenv import load_dotenv
@@ -28,7 +28,7 @@ class VectorStore:
         )
         self.collection = self.chroma_db.get_or_create_collection(name= self.collection_name)
 
-    def add_chunks(self, chunks: List[DocumentChunk]):
+    def add_chunks(self, chunks: List[DocumentChunk], batch_size: int = 50, delayed_seconds: float =35.0):
         """Embeds and indexes chunks into chromadb."""
 
         if not chunks:
@@ -42,22 +42,39 @@ class VectorStore:
         if not valid_chunks:
             return
 
-        ids = [c.chunk_id for c in valid_chunks]
-        documents = [c.content for c in valid_chunks]
-        metadatas = [
-            {"doc_name": c.doc_name, "page": getattr(c, "page", None)}
-            for c in valid_chunks
-        ]
+        existing_data = self.collection.get(include=[])
+        existing_ids = set(existing_data["ids"])
+        new_chunks = [c for c in valid_chunks if c.chunk_id not in existing_ids]
 
-        embeddings = self.embed_model.embed_documents(documents)
-        self.collection.upsert(
-            ids=ids,
-            embeddings=embeddings,
-            documents=documents,
-            metadatas=metadatas,
-        )
+        if not new_chunks:
+            print("All chunks are already stored in ChromaDB. Skipping Embedding")
+            return
 
-    def query(self, query_text: str, top_k: int = 60):
+        for i in range(0, len(new_chunks), batch_size):
+            batch = new_chunks[i : i + batch_size]
+            ids = [c.chunk_id for c in batch]
+            documents = [c.content for c in batch]
+            metadatas = [
+                {"doc_name": c.doc_name}
+                for c in batch
+            ]
+
+            embeddings = self.embed_model.embed_documents(documents)
+            self.collection.upsert(
+                ids=ids,
+                embeddings=embeddings,
+                documents=documents,
+                metadatas=metadatas,
+            )
+
+            if i+batch_size < len(new_chunks):
+                time.sleep(delayed_seconds)
+                print("waiting...")
+
+        return
+
+
+    def query(self, query_text: str, doc_name:dict = None, top_k: int = 60):
         """Queries the vector store for relevant chunks."""
         if not query_text:
             return []
@@ -66,6 +83,7 @@ class VectorStore:
         results = self.collection.query(
             query_embeddings=[query_embedding],
             n_results=top_k,
+            where= doc_name
         )
         return results
 
@@ -74,9 +92,4 @@ if __name__ == "__main__":
     chunks = load_and_chunk_pdf(test_file)
     vector_store = VectorStore()
     vector_store.add_chunks(chunks)
-
-    query_text = "Sengol"
-    results = vector_store.query(query_text, top_k=3)
-    print(f"Query: {query_text}")
-    print(results)
 

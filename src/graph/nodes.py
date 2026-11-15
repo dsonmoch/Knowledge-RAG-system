@@ -7,9 +7,10 @@ from langchain_core.documents import Document
 from langchain_google_genai import ChatGoogleGenerativeAI, GoogleGenerativeAIEmbeddings
 from langgraph.graph import END, START, StateGraph
 from src.graph.state import AgentState
-from src.hybrid_search import HybridRetriever
+from src.tools import KnowledgeRAGService
 from src.vector_store import VectorStore
 from src.bm25_index import BM25SearchIndex
+from src.generator import GroundedAnswer,  GroundedGenerator
 
 load_dotenv()
 
@@ -23,15 +24,12 @@ llm = ChatGoogleGenerativeAI(
     google_api_key=api_key,
 )
 
-vector_store = VectorStore(persists_dir="data/chroma_db")
-bm25_index = BM25SearchIndex(index_path="data/bm25_index.pkl")
+generator = KnowledgeRAGService.get_instance()
 
 def contextualize_query_node(state: AgentState) -> dict:
     """
     Rewrites the user's query using chat history so it stands alone.
     """
-    print("-"*10)
-    print("Contextualizing")
     if not state.get("chat_history"):
         return {"contextualized_query": state["query"], "retry_count": 0}
 
@@ -44,7 +42,6 @@ def contextualize_query_node(state: AgentState) -> dict:
         ("placeholder", "{chat_history}"),
         ("human", "{query}"),
     ])
-    print(state["chat_history"])
     res = (prompt | llm).invoke(
         {"chat_history": state["chat_history"], "query": state["query"]}
     )
@@ -56,8 +53,6 @@ def format_context(retrieved_chunks: list[Document]) -> str:
     """
     Formats the retrieved chunks into a string for the LLM.
     """
-    print("-"*10)
-    print("Formatting Context")
     context = []
     for i, c in enumerate(retrieved_chunks, start=1):
         meta = c.get("metadata", {})
@@ -76,29 +71,27 @@ def retrieve_and_generate_node(state: AgentState) -> dict:
     """
     Retrieves documents and generates a draft answer.
     """
-    print("-"*10)
-    print("Retrieveing and Generating")
     query = state["contextualized_query"]
-    print(query)
-    retriever = HybridRetriever(vector_store, bm25_index)
-    docs = retriever.retrieve(query)
-    context_str = format_context(docs)
-    print('-'*50)
-    print(context_str)
-    prompt = ChatPromptTemplate.from_messages([
-        (
-            "system",
-            "Answer the question using ONLY the context below. Cite sources "
-            "inline as [1], [2].\n\nContext:\n{context}",
-        ),
-        ("human", "{query}"),
-    ])
+    document = state.get("documents", [])
+    where = {"doc_name": d["metadata"]["doc_name"] for d in document}
 
-    draft = (prompt | llm).invoke({"context": context_str, "query": query})
+    docs = generator.retriever.retrieve(query,where=where, final_top_k=5)
+    if not docs:
+        return{
+            "documents": [],
+            "draft_answer": "No relevant document sections were found matching your query."
+        }
+    context = generator._format_context(retrieved_chunks=docs)
+    grounded: GroundedAnswer = (generator.prompt | generator.structured_llm).invoke({
+        "query": query,
+        "context": context
+    })
 
     return {
         "documents": docs,
-        "draft_answer": draft.text,
+        "draft_answer": grounded.answer,
+        "citations": [c.model_dump() for c in grounded.citations],
+        "has_sufficient_context": grounded.has_sufficient_context,
     }
 
 class VerificationResult(BaseModel):
@@ -110,12 +103,10 @@ class VerificationResult(BaseModel):
 
 
 
-def verify_citations_node(state: AgentState) -> dict:  # <-- Changed type hint from bool to dict
+def verify_citations_node(state: AgentState) -> dict: 
     """
     Verifies the authenticity of a citation using the retrieved documents.
     """
-    print("-"*10)
-    print("Verifying citations")
     docs = state.get("documents", [])
     if not docs:
         return {"is_verified": False}
@@ -138,8 +129,6 @@ def verify_citations_node(state: AgentState) -> dict:  # <-- Changed type hint f
 
 
 def reformulate_query_node(state: AgentState) -> dict:
-    print("-"*10)
-    print("Reformulating query")
     prompt = ChatPromptTemplate.from_messages([
         (
             "system",
@@ -158,14 +147,15 @@ def format_final_response_node(state: AgentState) -> dict:
     """
     Formats the final response to include the answer and its citations.
     """
-    print("-"*10)
-    print("Formatting final response")
     sources = []
+    filtered_doc_name = []
     for i, d in enumerate(state.get("documents", []), start=1):
         meta = d.get("metadata", {})
         doc_name = meta.get("doc_name", "Unknown")
-        page = meta.get("page", "?")
-        sources.append(f"[{i}] {doc_name} (Page {page})")
+        if doc_name in filtered_doc_name:
+            continue
+        filtered_doc_name.append(doc_name)
+        sources.append(f"[{i}] {doc_name}")
 
     sources_str = "\n".join(sources)
     final_text = f"{state['draft_answer']}\n\n**Sources:**\n{sources_str}"
@@ -181,13 +171,3 @@ def route_after_verification(state: AgentState) -> Literal["format_final_respons
     return "reformulate_query"
 
 
-
-if __name__ == "__main__":
-    
-    vector_store = VectorStore(persists_dir="data/chroma_db")
-    bm25_index = BM25SearchIndex(index_path="data/bm25_index.pkl")
-    retriever = HybridRetriever(vector_store, bm25_index)
-    response = retriever.retrieve("What are the key clauses in the October Magazine 2026 PDF?")
-    print("Retrieved Documents:")
-    for doc in response:
-        print(f"- {doc.get('metadata', {})}")

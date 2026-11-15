@@ -1,5 +1,7 @@
 from langgraph.graph import END, START, StateGraph
-from langgraph.checkpoint.memory import MemorySaver
+from langgraph.checkpoint.sqlite import SqliteSaver
+import sqlite3
+import os
 from src.graph.state import AgentState
 from src.graph.nodes import (
     contextualize_query_node,
@@ -10,9 +12,12 @@ from src.graph.nodes import (
     route_after_verification,
 )
 
-def build_workflow():
+def build_workflow(db_path: str = "data/checkpoints.db"):
+    os.makedirs(os.path.dirname(db_path), exist_ok=True)
+    conn = sqlite3.connect(db_path, check_same_thread=False)
+    conn.execute("PRAGMA journal_mode=WAL;")
     graph = StateGraph(AgentState)
-    memory = MemorySaver()
+    memory = SqliteSaver(conn=conn)
 
     nodes = {
         "contextualize": contextualize_query_node,
