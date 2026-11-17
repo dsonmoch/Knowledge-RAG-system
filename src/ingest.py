@@ -22,7 +22,7 @@ def extract_text(doc: pymupdf.Document) -> str:
                     for s in l.get("spans", []):
                         span_text = s.get('text', '').strip()
                         text_parts.append(span_text)
-    text = "".join(text_parts)
+    text = " ".join(text_parts)
     return text
 
 def load_and_chunk_pdf(chunk_size: int = 1200, chunk_overlap: int = 150):

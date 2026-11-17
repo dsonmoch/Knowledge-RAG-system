@@ -24,7 +24,7 @@ class VectorStore:
 
         self.embed_model = GoogleGenerativeAIEmbeddings(
             model = "models/gemini-embedding-001",
-            google_api_key = api_key
+            google_api_key = api_key,
         )
         self.collection = self.chroma_db.get_or_create_collection(name= self.collection_name)
 
@@ -41,7 +41,7 @@ class VectorStore:
 
         if not valid_chunks:
             return
-
+        print(f"Total chunks:{len(valid_chunks)}")
         existing_data = self.collection.get(include=[])
         existing_ids = set(existing_data["ids"])
         new_chunks = [c for c in valid_chunks if c.chunk_id not in existing_ids]
@@ -58,7 +58,9 @@ class VectorStore:
                 {"doc_name": c.doc_name}
                 for c in batch
             ]
-
+            print(f"Embedding {len(batch)} chunks")
+            print(f"Total New Chunks: {len(new_chunks)}")
+            print(f"Chunks left for embedd: {len(new_chunks) - i}")
             embeddings = self.embed_model.embed_documents(documents)
             self.collection.upsert(
                 ids=ids,
@@ -67,14 +69,14 @@ class VectorStore:
                 metadatas=metadatas,
             )
 
-            if i+batch_size < len(new_chunks):
-                time.sleep(delayed_seconds)
-                print("waiting...")
+            if i + batch_size < len(new_chunks):
+                print("Embedded and waiting...")
+                # time.sleep(delayed_seconds)
 
         return
 
 
-    def query(self, query_text: str, doc_name:dict = None, top_k: int = 60):
+    def query(self, query_text: str, top_k: int = 5):
         """Queries the vector store for relevant chunks."""
         if not query_text:
             return []
@@ -82,14 +84,13 @@ class VectorStore:
         query_embedding = self.embed_model.embed_query(query_text)
         results = self.collection.query(
             query_embeddings=[query_embedding],
-            n_results=top_k,
-            where= doc_name
+            n_results=top_k
         )
         return results
 
 if __name__ == "__main__":
     test_file = os.path.join("data", "raw_file", "October Magazine 2026.pdf")
-    chunks = load_and_chunk_pdf(test_file)
+    chunks = load_and_chunk_pdf()
     vector_store = VectorStore()
     vector_store.add_chunks(chunks)
 

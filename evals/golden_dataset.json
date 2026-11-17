@@ -1,0 +1,70 @@
+[
+    {
+        "id": "eval_01",
+        "query": "What is Sengol and which historical dynasty is it associated with?",
+        "expected_answerable": true,
+        "expected_keywords": [
+            "sceptre",
+            "Shaivite",
+            "Chola",
+            "Tamil Nadu"
+        ],
+        "expected_doc": "October Magazine 2026.pdf"
+    },
+    {
+        "id": "eval_02",
+        "query": "Where was the Sengol kept after 1947 before being installed in the new Parliament building in 2023?",
+        "expected_answerable": true,
+        "expected_keywords": [
+            "Anand Bhavan",
+            "Prayagraj",
+            "Lok Sabha"
+        ],
+        "expected_doc": "October Magazine 2026.pdf"
+    },
+    {
+        "id": "eval_03",
+        "query": "From which ancient text is India's national motto Satyameva Jayate derived, and when was it adopted?",
+        "expected_answerable": true,
+        "expected_keywords": [
+            "Mundaka Upanishad",
+            "26 January 1950"
+        ],
+        "expected_doc": "October Magazine 2026.pdf"
+    },
+    {
+        "id": "eval_04",
+        "query": "What is the Supreme Court's motto and which epic is it linked to?",
+        "expected_answerable": true,
+        "expected_keywords": [
+            "Yato Dharmastato Jayah",
+            "Mahabharata"
+        ],
+        "expected_doc": "October Magazine 2026.pdf"
+    },
+    {
+        "id": "eval_05",
+        "query": "What is the primary purpose of the Green Energy Corridor (GEC)?",
+        "expected_answerable": true,
+        "expected_keywords": [
+            "transmission",
+            "renewable",
+            "grid"
+        ],
+        "expected_doc": "October Magazine 2026.pdf"
+    },
+    {
+        "id": "eval_06",
+        "query": "What is the exact repo rate set by the European Central Bank in November 2026?",
+        "expected_answerable": false,
+        "expected_keywords": [],
+        "expected_doc": null
+    },
+    {
+        "id": "eval_07",
+        "query": "Who won the 2026 Nobel Prize in Literature?",
+        "expected_answerable": false,
+        "expected_keywords": [],
+        "expected_doc": null
+    }
+]

@@ -16,8 +16,8 @@ class KnowledgeRAGService:
             dense_store = DenseVectorStore()
             sparse_index = BM25SearchIndex()
             if dense_store.collection.count() == 0 or not os.path.exists(sparse_index.index_path):
-                pdf_path = os.path.join("data","raw_file","October Magazine 2026.pdf")
-                chunks = load_and_chunk_pdf(pdf_path)
+                print("embedding")
+                chunks = load_and_chunk_pdf()
                 dense_store.add_chunks(chunks)
                 sparse_index.build_and_save(chunks)
             else:

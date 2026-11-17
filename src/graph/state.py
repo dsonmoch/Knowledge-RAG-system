@@ -11,6 +11,8 @@ class AgentState(TypedDict):
     contextualized_query: str
     documents: List[Document]
     draft_answer: str
+    citations: List[dict]
+    has_sufficient_context: bool
     is_verified: bool
     retry_count: int
     final_response: str

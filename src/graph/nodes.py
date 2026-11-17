@@ -1,16 +1,14 @@
 import os
+import re
 from dotenv import load_dotenv
 from pydantic import BaseModel, Field
 from typing import Literal
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.documents import Document
-from langchain_google_genai import ChatGoogleGenerativeAI, GoogleGenerativeAIEmbeddings
-from langgraph.graph import END, START, StateGraph
+from langchain_google_genai import ChatGoogleGenerativeAI
 from src.graph.state import AgentState
 from src.tools import KnowledgeRAGService
-from src.vector_store import VectorStore
-from src.bm25_index import BM25SearchIndex
-from src.generator import GroundedAnswer,  GroundedGenerator
+from src.generator import GroundedAnswer
 
 load_dotenv()
 
@@ -30,9 +28,9 @@ def contextualize_query_node(state: AgentState) -> dict:
     """
     Rewrites the user's query using chat history so it stands alone.
     """
+    print("context")
     if not state.get("chat_history"):
         return {"contextualized_query": state["query"], "retry_count": 0}
-
     prompt = ChatPromptTemplate.from_messages([
         (
             "system",
@@ -49,33 +47,13 @@ def contextualize_query_node(state: AgentState) -> dict:
 
     return {"contextualized_query": res.text.strip(), "retry_count": 0}
 
-def format_context(retrieved_chunks: list[Document]) -> str:
-    """
-    Formats the retrieved chunks into a string for the LLM.
-    """
-    context = []
-    for i, c in enumerate(retrieved_chunks, start=1):
-        meta = c.get("metadata", {})
-        block = (
-            f"---START CHUNK [{i}] ---\n"
-            f"Document: {meta.get('doc_name', 'Unknown')} (Page {meta.get('page', '?')})\n"
-            f"Chunk ID: {c.get('chunk_id', 'Unknown')}\n"
-            f"Relevance Score: {c.get('relevance_score', 0.0):.4f}\n"
-            f"Content: {c.get('content', '')}\n"
-            f"---END CHUNK [{i}] ---"
-        )
-        context.append(block)
-    return "\n\n".join(context)
 
 def retrieve_and_generate_node(state: AgentState) -> dict:
     """
     Retrieves documents and generates a draft answer.
     """
     query = state["contextualized_query"]
-    document = state.get("documents", [])
-    where = {"doc_name": d["metadata"]["doc_name"] for d in document}
-
-    docs = generator.retriever.retrieve(query,where=where, final_top_k=5)
+    docs = generator.retriever.retrieve(query, final_top_k=5)
     if not docs:
         return{
             "documents": [],
@@ -94,38 +72,35 @@ def retrieve_and_generate_node(state: AgentState) -> dict:
         "has_sufficient_context": grounded.has_sufficient_context,
     }
 
-class VerificationResult(BaseModel):
-    is_supported: bool = Field(
-        description=(
-            "True if all claims and citations are grounded in the documents."
-        )
-    )
-
-
+def _normalize_text(text: str) -> str:
+    """Collapses extra whitespace and lowercases text for reliable substring matching"""
+    return re.sub(r"[\W_]+", "", text).lower()
 
 def verify_citations_node(state: AgentState) -> dict: 
     """
     Verifies the authenticity of a citation using the retrieved documents.
     """
     docs = state.get("documents", [])
-    if not docs:
+    citations = state.get("citations", [])
+    has_sufficient_context = state.get("has_sufficient_context", False)
+    if not docs or not has_sufficient_context or not citations:
         return {"is_verified": False}
 
-    docs_text = "\n\n".join(
-        f"[{i+1}] {d['content']}" for i, d in enumerate(docs)
-    )
+    chunk_map = {
+        d["chunk_id"]: _normalize_text(d.get("content", "")) for d in docs
+    }
 
-    prompt = ChatPromptTemplate.from_messages([
-        (
-            "system",
-            "Check if the draft answer is 100 percent supported by the documents and cited accurately.",
-        ),
-        ("human", "Documents:\n{docs}\n\nDraft Answer:\n{draft}"),
-    ])
+    for citation in citations:
+        chunk_id = citation.get("chunk_id")
+        quote = _normalize_text(citation.get("verbatim_quote", ""))
 
-    grader = prompt | llm.with_structured_output(VerificationResult)
-    result = grader.invoke({"docs": docs_text, "draft": state["draft_answer"]})
-    return {"is_verified": result.is_supported}
+        if not chunk_id or chunk_id not in chunk_map:
+            return {"is_verified": False}
+
+        if not quote or quote not in chunk_map[chunk_id]:
+            return {"is_verified": False}
+    print("verified")
+    return {"is_verified": True}
 
 
 def reformulate_query_node(state: AgentState) -> dict:

@@ -12,12 +12,8 @@ from src.graph.nodes import (
     route_after_verification,
 )
 
-def build_workflow(db_path: str = "data/checkpoints.db"):
-    os.makedirs(os.path.dirname(db_path), exist_ok=True)
-    conn = sqlite3.connect(db_path, check_same_thread=False)
-    conn.execute("PRAGMA journal_mode=WAL;")
+def _create_state_graph(db_path: str = "data/checkpoints.db"):
     graph = StateGraph(AgentState)
-    memory = SqliteSaver(conn=conn)
 
     nodes = {
         "contextualize": contextualize_query_node,
@@ -43,9 +39,18 @@ def build_workflow(db_path: str = "data/checkpoints.db"):
         graph.add_edge(start_node, end_node)
 
     graph.add_conditional_edges("verify", route_after_verification)
+    return graph
 
-    return graph.compile(
-        checkpointer=memory
-    )
+
+def build_workflow(db_path: str = "data/checkpoints.db"):
+    os.makedirs(os.path.dirname(db_path), exist_ok=True)
+    conn = sqlite3.connect(db_path, check_same_thread=False)
+    conn.execute("PRAGMA journal_mode=WAL;")
+    memory = SqliteSaver(conn=conn)
+    return _create_state_graph().compile(checkpointer=memory)
+
+
+def build_async_workflow(async_checkpointer):
+    return _create_state_graph().compile(checkpointer=async_checkpointer)
 
 app = build_workflow()

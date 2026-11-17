@@ -39,19 +39,17 @@ class BM25SearchIndex:
             self.chunk_lookup = {}
             self.bm25 = None
             return
-        existing_ids = []
-        for chunk in search_index.corpus_chunks:
-            existing_ids.append(chunk.chunk_id)
+        existing_ids = {c.chunk_id for c in self.corpus_chunks}
 
         new_chunks = [c for c in chunks if c.chunk_id not in existing_ids]
         if not new_chunks:
             print("All chunks are already stored in Bm25. Skipping Embedding")
             return
 
-        self.corpus_chunks = new_chunks
+        self.corpus_chunks.extend(new_chunks)
         self.chunk_lookup = {c.chunk_id: c for c in self.corpus_chunks}
 
-        tokenize_corpus = [self._tokenize(c.content) for c in chunks]
+        tokenize_corpus = [self._tokenize(c.content) for c in self.corpus_chunks]
         self.bm25 = BM25Okapi(tokenize_corpus)
 
         dir_name = os.path.dirname(self.index_path)
@@ -110,8 +108,9 @@ if __name__ == "__main__":
 
     index_path = project_root / "data" / "bm25_index.pkl"
     search_index = BM25SearchIndex(index_path=str(index_path))
-    search_index.load()
+    
     search_index.build_and_save(chunks)
+    search_index.load()
     
     
     # print(existing_ids)
