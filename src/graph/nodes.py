@@ -123,14 +123,20 @@ def format_final_response_node(state: AgentState) -> dict:
     Formats the final response to include the answer and its citations.
     """
     sources = []
-    filtered_doc_name = []
+    seen_sources = set()
     for i, d in enumerate(state.get("documents", []), start=1):
         meta = d.get("metadata", {})
+        section = meta.get("section", "General")
+        page_num = meta.get("page_number")
         doc_name = meta.get("doc_name", "Unknown")
-        if doc_name in filtered_doc_name:
+        
+        source_key = (doc_name, section, page_num)
+        if source_key in seen_sources:
             continue
-        filtered_doc_name.append(doc_name)
-        sources.append(f"[{i}] {doc_name}")
+        seen_sources.add(source_key)
+
+        page_str = f", Page {page_num}" if page_num is not None else ""
+        sources.append(f"[{len(sources) + 1}] {doc_name} (Section: {section}{page_str})")
 
     sources_str = "\n".join(sources)
     final_text = f"{state['draft_answer']}\n\n**Sources:**\n{sources_str}"

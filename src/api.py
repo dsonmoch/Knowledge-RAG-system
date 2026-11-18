@@ -5,12 +5,19 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from dotenv import load_dotenv
+from phoenix.otel import register
 from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
 from src.graph.workflow import build_async_workflow
 from src.tools import KnowledgeRAGService
 from fastapi.responses import RedirectResponse
 
 load_dotenv()
+
+register(
+    project_name="Knowledge-RAG-system",
+    endpoint=os.getenv("PHOENIX_COLLECTOR_ENDPOINT", "http://localhost:6006/v1/traces"),
+    auto_instrument=True,
+)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):

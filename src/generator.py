@@ -78,6 +78,8 @@ class GroundedGenerator:
                 f"---START CHUNK [{c['chunk_id']}] ---\n"
                 f"Document: {meta.get('doc_name', 'Unknown')}\n"
                 f"Relevance Score: {c.get('relevance_score', 0.0)}\n"
+                f"Section: {meta.get('section', 'Unknown')}\n"
+                f"Page: {meta.get('page_number', 'Unknown')}\n"
                 f"Content: {c.get('content', '')}\n"
                 f"---END CHUNK [{c['chunk_id']}] ---\n"
             )

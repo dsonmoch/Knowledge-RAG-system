@@ -54,8 +54,13 @@ class VectorStore:
             batch = new_chunks[i : i + batch_size]
             ids = [c.chunk_id for c in batch]
             documents = [c.content for c in batch]
+            print(c.content for c in batch)
             metadatas = [
-                {"doc_name": c.doc_name}
+                {
+                    "doc_name": c.doc_name,
+                    "section": c.section,
+                    "page_number": c.page_number
+                }
                 for c in batch
             ]
             print(f"Embedding {len(batch)} chunks")

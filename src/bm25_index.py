@@ -91,7 +91,8 @@ class BM25SearchIndex:
                 "content": chunk.content,
                 "metadata": {
                     "doc_name": chunk.doc_name,
-                    "page": getattr(chunk, "page", None)
+                    "section": chunk.section,
+                    "page_number": chunk.page_number
                 },
                 "score": float(score)
             })
